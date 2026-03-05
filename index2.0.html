@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Advanced System Analyzer</title>
+    <style>
+        :root { --main: #00e5ff; --bg: #050a10; --card: #0c1621; }
+        body { background: var(--bg); color: var(--main); font-family: 'Segoe UI', monospace; margin: 0; padding: 20px; }
+        .dashboard { max-width: 900px; margin: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 15px; }
+        .header { grid-column: 1 / -1; text-align: center; border: 2px solid var(--main); padding: 10px; margin-bottom: 20px; text-transform: uppercase; box-shadow: 0 0 15px var(--main); }
+        .card { background: var(--card); border-left: 4px solid var(--main); padding: 15px; border-radius: 4px; transition: 0.3s; }
+        .card:hover { transform: translateY(-5px); background: #121f2d; }
+        h3 { margin-top: 0; color: #fff; font-size: 0.9em; letter-spacing: 1px; }
+        .val { display: block; font-size: 1.2em; color: var(--main); font-weight: bold; margin-top: 5px; }
+        .mini-text { font-size: 0.7em; color: #888; }
+        .bar-container { background: #1a2a3a; height: 8px; border-radius: 4px; margin-top: 10px; overflow: hidden; }
+        .bar { background: var(--main); height: 100%; width: 0%; transition: width 1s; }
+    </style>
+</head>
+<body>
+
+<div class="dashboard">
+    <div class="header">
+        <h1>System Hardware Report v2.0</h1>
+        <div id="clock">--:--:--</div>
+    </div>
+
+    <div class="card">
+        <h3>UNIDAD DE PROCESAMIENTO (CPU)</h3>
+        <span class="val" id="cpu-model">Detectando...</span>
+        <span class="mini-text" id="cpu-threads">-</span>
+        <div class="bar-container"><div id="cpu-bar" class="bar"></div></div>
+    </div>
+
+    <div class="card">
+        <h3>GRÁFICOS (GPU)</h3>
+        <span class="val" id="gpu-vendor" style="font-size: 0.9em;">-</span>
+        <span class="mini-text" id="gpu-render">-</span>
+    </div>
+
+    <div class="card">
+        <h3>MEMORIA VIRTUAL / RAM</h3>
+        <span class="val" id="ram-val">-</span>
+        <span class="mini-text">Capacidad detectada por el Browser</span>
+    </div>
+
+    <div class="card">
+        <h3>CONEXIÓN Y RED</h3>
+        <span class="val" id="net-speed">-</span>
+        <span class="mini-text" id="net-type">-</span>
+    </div>
+
+    <div class="card">
+        <h3>SISTEMA Y SOFTWARE</h3>
+        <span class="val" id="os-name" style="font-size: 0.9em;">-</span>
+        <span class="mini-text" id="os-arch">-</span>
+    </div>
+
+    <div class="card">
+        <h3>ESTADO DE ENERGÍA</h3>
+        <span class="val" id="bat-level">-</span>
+        <div class="bar-container"><div id="bat-bar" class="bar"></div></div>
+    </div>
+</div>
+
+<script>
+async function initAnalysis() {
+    // 1. Reloj Realtime
+    setInterval(() => {
+        document.getElementById('clock').innerText = new Date().toLocaleTimeString();
+    }, 1000);
+
+    // 2. Análisis de CPU
+    const threads = navigator.hardwareConcurrency || "N/A";
+    document.getElementById('cpu-threads').innerText = `${threads} hilos de procesamiento lógicos`;
+    document.getElementById('cpu-model').innerText = navigator.platform.includes("Mac") ? "Apple Silicon / Intel" : "x86_64 Compatible";
+    setTimeout(() => document.getElementById('cpu-bar').style.width = "65%", 500);
+
+    // 3. Análisis de GPU (Deep Detection)
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+    if (gl) {
+        const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
+        if (debugInfo) {
+            const vendor = gl.getParameter(debugInfo.UNMASKED_VENDOR_WEBGL);
+            const renderer = gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL);
+            document.getElementById('gpu-vendor').innerText = vendor;
+            document.getElementById('gpu-render').innerText = renderer;
+        }
+    }
+
+    // 4. Memoria y Red
+    document.getElementById('ram-val').innerText = (navigator.deviceMemory || "Poca") + " GB (Aprox)";
+    
+    if (navigator.connection) {
+        document.getElementById('net-speed').innerText = navigator.connection.downlink + " Mbps";
+        document.getElementById('net-type').innerText = "Tipo: " + navigator.connection.effectiveType.toUpperCase();
+    }
+
+    // 5. OS y Arquitectura
+    if (navigator.userAgentData) {
+        const ua = await navigator.userAgentData.getHighEntropyValues(["architecture", "platformVersion"]);
+        document.getElementById('os-name').innerText = `${navigator.userAgentData.platform} (v${ua.platformVersion})`;
+        document.getElementById('os-arch').innerText = `Arquitectura: ${ua.architecture}`;
+    } else {
+        document.getElementById('os-name').innerText = navigator.platform;
+    }
+
+    // 6. Batería
+    if (navigator.getBattery) {
+        const bat = await navigator.getBattery();
+        const updateBat = () => {
+            const level = Math.round(bat.level * 100);
+            document.getElementById('bat-level').innerText = level + "%";
+            document.getElementById('bat-bar').style.width = level + "%";
+        };
+        updateBat();
+        bat.addEventListener('levelchange', updateBat);
+    }
+}
+
+window.onload = initAnalysis;
+</script>
+</body>
+</html>
